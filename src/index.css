@@ -1237,7 +1237,15 @@ button.part-select-option[aria-selected="true"] {
   .no-print, .measure { display: none !important; }
   .toast-viewport { display: none !important; }
   .app { display: block; height: auto; min-height: 0; padding: 0; }
-  .app .preview { display: block !important; overflow: visible; }
+  .app .preview {
+    position: static !important;
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    overflow: visible !important;
+    visibility: visible !important;
+    pointer-events: auto;
+  }
   .page { zoom: 1 !important; margin: 0; break-after: page; }
   .page:last-child { break-after: auto; }
 }
