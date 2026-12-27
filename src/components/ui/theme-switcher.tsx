@@ -59,6 +59,7 @@ export function ThemeSwitcher({ theme, onThemeChange, label = 'Color theme' }: T
             role="radio"
             aria-checked={isActive}
             aria-label={`Switch to ${optionLabel.toLowerCase()} theme`}
+            title={`Switch to ${optionLabel.toLowerCase()} theme`}
             aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home End"
             tabIndex={isActive ? 0 : -1}
             onClick={() => onThemeChange(value)}

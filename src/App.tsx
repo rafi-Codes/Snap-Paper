@@ -2,9 +2,11 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import { Download, FileText, Printer } from 'lucide-react'
 import { ThemeSwitcher, type ThemeMode } from './components/ui/theme-switcher'
 import { TextPopover } from './components/ui/popover'
 import Paper from './Paper'
+import HowToUse from './HowToUse'
 import { marksValue } from './marks'
 import { createQuestionId, loadDraft, saveDraft, type DeletedQuestion, type Draft } from './draft'
 import { createMatchingTable, type MatchingTableData } from './questionTable'
@@ -268,7 +270,7 @@ function Item({ q, n, active, onPick, onRename, onDelete }: {
       }}
       className={`card item${active ? ' on' : ''}${s.isOver ? ' drop-over' : ''}${s.isSorting ? ' sorting' : ''}`}
     >
-      <button className="handle ghost icon-only" aria-label={`Reorder question ${n}`} {...s.attributes} {...s.listeners}>⠿</button>
+      <button className="handle ghost icon-only" aria-label={`Reorder question ${n}`} title="Drag to reorder this question" {...s.attributes} {...s.listeners}>⠿</button>
       {editingName ? (
         <div className="pick question-pick-editing">
           <span className="question-number">{n}</span>
@@ -454,7 +456,7 @@ export default function App() {
   const [partError, setPartError] = useState('')
   const [editingPart, setEditingPart] = useState('')
   const [renamedPart, setRenamedPart] = useState('')
-  const [tab, setTab] = useState<'edit' | 'preview'>('edit')
+  const [tab, setTab] = useState<'edit' | 'preview' | 'help'>('edit')
   const [theme, setTheme] = useState<ThemeMode>(initialTheme)
   const [exportMenuOpen, setExportMenuOpen] = useState(false)
   const [keyboardOpen, setKeyboardOpen] = useState(false)
@@ -994,6 +996,13 @@ export default function App() {
       })
     }
   }
+  const startEditingFromGuide = () => {
+    if (qs.length) {
+      setTab('edit')
+      return
+    }
+    insert(blank())
+  }
 
   return (
     <div className={`app show-${tab}${keyboardOpen ? ' keyboard-open' : ''}`}>
@@ -1004,6 +1013,17 @@ export default function App() {
           <img className="brand-icon" src="/icons/icon-192.png" alt="SnapPaper" />
         </div>
         <div className="top-actions">
+          <button
+            type="button"
+            className="howto-trigger"
+            aria-pressed={tab === 'help'}
+            aria-label={tab === 'help' ? 'Back to editor' : 'How to use'}
+            title={tab === 'help' ? 'Return to the editor' : 'Learn how to create a paper'}
+            onClick={() => setTab(current => current === 'help' ? 'edit' : 'help')}
+          >
+            <span className="howto-trigger-mark" aria-hidden="true">?</span>
+            <span className="howto-trigger-label">{tab === 'help' ? 'Back to editor' : 'How to use'}</span>
+          </button>
           <ThemeSwitcher theme={theme} onThemeChange={setTheme} />
           <div className={`export-menu${exportMenuOpen ? ' is-open' : ''}`} ref={exportMenuRef}>
             <button
@@ -1014,9 +1034,12 @@ export default function App() {
               tabIndex={exportMenuOpen ? -1 : 0}
               aria-expanded={exportMenuOpen}
               aria-controls="export-options"
+              aria-label="Export"
+              title="Choose PDF or Word export"
               onClick={toggleExportMenu}
             >
-              Export
+              <span className="export-button-label">Export</span>
+              <Download className="export-button-icon" aria-hidden="true" />
             </button>
             <div className="export-options" id="export-options" role="group" aria-label="Export formats" aria-hidden={!exportMenuOpen}>
               <button
@@ -1025,23 +1048,29 @@ export default function App() {
                 className="export-option primary"
                 aria-label="Save as PDF"
                 disabled={!qs.length || paperHasOversizedBlock}
-                title={paperHasOversizedBlock ? 'Split oversized content before saving as PDF' : undefined}
+                title={paperHasOversizedBlock ? 'Split oversized content before saving as PDF' : 'Print or save your paper as a PDF'}
                 tabIndex={exportMenuOpen && qs.length ? 0 : -1}
                 onClick={() => chooseExport('pdf')}
               >
-                PDF
+                <span className="export-option-label">PDF</span>
+                <span className="export-mobile-icon" aria-hidden="true"><Printer /></span>
               </button>
               <button
                 ref={docxExportRef}
                 type="button"
-                className="export-option filled"
+                className={`export-option filled${exportStatus === 'working' ? ' is-working' : ''}`}
                 aria-label="Export DOCX"
                 aria-busy={exportStatus === 'working'}
                 disabled={exportStatus === 'working'}
+                title={exportStatus === 'working' ? 'Preparing your Word document' : 'Download an editable Word document'}
                 tabIndex={exportMenuOpen ? 0 : -1}
                 onClick={() => chooseExport('docx')}
               >
-                {exportStatus === 'working' ? 'Working...' : 'DOCX'}
+                <span className="export-option-label">{exportStatus === 'working' ? 'Working...' : 'DOCX'}</span>
+                <span className="export-mobile-icon export-word-icon" aria-hidden="true">
+                  <FileText />
+                  <span>W</span>
+                </span>
               </button>
             </div>
           </div>
@@ -1390,14 +1419,21 @@ export default function App() {
           onPaginationStatus={setPaperHasOversizedBlock}
         />
       </section>
+      {tab === 'help' && <HowToUse hasQuestions={qs.length > 0} onStartEditing={startEditingFromGuide} />}
       <footer className="app-footer no-print">
         Made by Rafiul Hasan · BRACU CSE · © 2026 Rafiul Hasan. All rights reserved.
       </footer>
       <div className="bottombar no-print" role="navigation" aria-label="Main actions">
         <button aria-pressed={tab === 'edit'} onClick={() => setTab('edit')}>Edit</button>
         <button aria-pressed={tab === 'preview'} onClick={() => setTab('preview')}>Preview</button>
-        <button className="primary" onClick={() => insert(blank())}>+ Add question</button>
-        <button className="filled bottom-add-part" onClick={openPartForm}>+ Add part</button>
+        <button className="primary bottom-add-question" aria-label="Add question" onClick={() => insert(blank())}>
+          <span className="bottom-add-question-full">+ Add question</span>
+          <span className="bottom-add-question-short">+ Add</span>
+        </button>
+        <button className="filled bottom-add-part" aria-label="Add part" onClick={openPartForm}>
+          <span className="bottom-add-part-full">+ Add part</span>
+          <span className="bottom-add-part-short">+ Part</span>
+        </button>
       </div>
       <InstallPrompt onToast={notifyInstall} />
       <ToastViewport toasts={toasts} onDismiss={dismissToast} />
