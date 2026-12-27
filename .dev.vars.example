@@ -1,0 +1,3 @@
+GEMINI_API_KEY=
+# The server uses gemini-3.5-flash-lite only; model overrides are not supported.
+# Free usage requires the Google project to remain on the Free tier.

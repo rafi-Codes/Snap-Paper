@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#e8edf2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SnapPaper">
+<link rel="icon" type="image/png" sizes="48x48" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script>
+  try {
+    const savedTheme = localStorage.getItem('qpm-theme')
+    const theme = savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'system'
+    document.documentElement.dataset.theme = theme
+    const dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
+    document.querySelector('meta[name="theme-color"]').content = dark ? '#101d16' : '#e8edf2'
+  } catch {
+    document.documentElement.dataset.theme = 'system'
+    document.querySelector('meta[name="theme-color"]').content = matchMedia('(prefers-color-scheme: dark)').matches ? '#101d16' : '#e8edf2'
+  }
+</script>
+<title>SnapPaper</title>
+</head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>
