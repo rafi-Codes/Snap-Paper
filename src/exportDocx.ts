@@ -18,7 +18,7 @@ import {
 import type { IParagraphOptions } from 'docx'
 import type { Header, Question } from './App'
 import { getWordBankColumnCount, getWordBankItems, type MatchingTableData } from './questionTable'
-import { getMcqOptionLabel } from './mcq'
+import { getMcqOptionLabel, type McqOption } from './mcq'
 
 type ExportOptions = {
   header: Header
@@ -108,6 +108,53 @@ function wordBankTable(items: string[]): Table {
 
 function matchingTable(table: MatchingTableData): Table {
   return borderedTable([table.headers, ...table.rows], 1)
+}
+
+function mcqOptionsTable(options: McqOption[]): Table {
+  const tableWidth = 9106
+  const columnWidth = Math.floor(tableWidth / 2)
+  const noBorder = { style: BorderStyle.NIL, size: 0, color: 'FFFFFF' }
+  const rows = Array.from({ length: Math.ceil(options.length / 2) }, (_, row) => new TableRow({
+    children: Array.from({ length: 2 }, (_, column) => {
+      const index = row * 2 + column
+      const option = options[index]
+      return new TableCell({
+        width: { size: columnWidth, type: WidthType.DXA },
+        margins: { top: 0, bottom: 0, left: 0, right: 0 },
+        children: [new Paragraph({
+          alignment: AlignmentType.LEFT,
+          indent: { left: 640 },
+          spacing: { before: 0, after: 40, line: 336 },
+          children: option ? [
+            new TextRun({
+              text: `${getMcqOptionLabel(option, index)}. `,
+              bold: true,
+              font: 'Times New Roman',
+              size: 24,
+            }),
+            new TextRun({ text: option.text, font: 'Times New Roman', size: 24 }),
+          ] : [],
+        })],
+      })
+    }),
+  }))
+
+  return new Table({
+    width: { size: tableWidth, type: WidthType.DXA },
+    columnWidths: [columnWidth, tableWidth - columnWidth],
+    indent: { size: 640, type: WidthType.DXA },
+    layout: TableLayoutType.FIXED,
+    margins: { top: 0, bottom: 0, left: 0, right: 0 },
+    borders: {
+      top: noBorder,
+      bottom: noBorder,
+      left: noBorder,
+      right: noBorder,
+      insideHorizontal: noBorder,
+      insideVertical: noBorder,
+    },
+    rows,
+  })
 }
 
 function diagramTable(diagrams: Array<{ data: Uint8Array; width: number; height: number; subtitle?: string }>): Table {
@@ -363,23 +410,7 @@ export async function exportQuestionPaper({ header, questions, total, onProgress
           ...(subquestion.marks ? [new TextRun({ text: `  ${subquestion.marks}`, bold: true, font: 'Times New Roman', size: 24 })] : []),
         ],
       }))
-      for (let optionIndex = 0; optionIndex < subquestion.options.length; optionIndex += 1) {
-        const option = subquestion.options[optionIndex]
-        body.push(new Paragraph({
-          alignment: AlignmentType.JUSTIFIED,
-          indent: { left: 1280 },
-          spacing: { after: 40 },
-          children: [
-            new TextRun({
-              text: `${getMcqOptionLabel(option, optionIndex)}. `,
-              bold: true,
-              font: 'Times New Roman',
-              size: 24,
-            }),
-            new TextRun({ text: option.text, font: 'Times New Roman', size: 24 }),
-          ],
-        }))
-      }
+      if (subquestion.options.length) body.push(mcqOptionsTable(subquestion.options))
     }
     if (index < questions.length - 1) body.push(new Paragraph({ spacing: { after: 120 }, children: [] }))
   }
