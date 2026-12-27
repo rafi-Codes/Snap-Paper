@@ -120,7 +120,11 @@ export async function onRequestPost({ request, env }: {
           'x-goog-api-key': env.GEMINI_API_KEY,
         },
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: OCR_SYSTEM_PROMPT }] },
+          systemInstruction: {
+            parts: [{
+              text: `${OCR_SYSTEM_PROMPT}\n\nResponse JSON schema:\n${JSON.stringify(OCR_RESPONSE_SCHEMA)}`,
+            }],
+          },
           contents: [{
             role: 'user',
             parts: [
@@ -130,7 +134,6 @@ export async function onRequestPost({ request, env }: {
           }],
           generationConfig: {
             responseMimeType: 'application/json',
-            responseSchema: OCR_RESPONSE_SCHEMA,
           },
         }),
         signal: AbortSignal.timeout(45_000),
@@ -145,16 +148,54 @@ export async function onRequestPost({ request, env }: {
 
   if (!geminiResponse.ok) {
     let providerMessage = ''
+    let providerCode: number | undefined
+    let providerStatus: string | undefined
+    let providerReason: string | undefined
     const providerErrorText = await geminiResponse.text()
     try {
-      const providerError: unknown = JSON.parse(providerErrorText)
-      if (isRecord(providerError) && isRecord(providerError.error) &&
-        typeof providerError.error.message === 'string') {
-        providerMessage = providerError.error.message
+      const parsedError: unknown = JSON.parse(providerErrorText)
+      if (isRecord(parsedError) && isRecord(parsedError.error)) {
+        if (typeof parsedError.error.message === 'string') {
+          providerMessage = parsedError.error.message
+        }
+        if (typeof parsedError.error.code === 'number' && Number.isSafeInteger(parsedError.error.code)) {
+          providerCode = parsedError.error.code
+        }
+        if (typeof parsedError.error.status === 'string' &&
+          /^[A-Z][A-Z0-9_]{0,63}$/.test(parsedError.error.status)) {
+          providerStatus = parsedError.error.status
+        }
+        if (Array.isArray(parsedError.error.details)) {
+          for (const detail of parsedError.error.details) {
+            if (!isRecord(detail) || typeof detail.reason !== 'string') continue
+            if (/^[A-Z][A-Z0-9_]{0,63}$/.test(detail.reason)) {
+              providerReason = detail.reason
+              break
+            }
+          }
+        }
       }
     } catch {
       providerMessage = ''
     }
+
+    const providerIssue =
+      /api key[\s\S]{0,80}(?:not valid|invalid)|invalid api key/i.test(providerMessage)
+        ? 'invalid-api-key'
+        : /response.?schema|json schema/i.test(providerMessage)
+          ? 'invalid-schema'
+          : /model[\s\S]{0,80}(?:not found|unsupported)/i.test(providerMessage)
+            ? 'invalid-model'
+            : /mime|inlineData|image[\s\S]{0,80}(?:invalid|unsupported|not supported)/i.test(providerMessage)
+              ? 'invalid-image'
+              : 'other'
+    console.warn('Gemini transcription request failed', {
+      status: geminiResponse.status,
+      providerCode,
+      providerStatus,
+      providerReason,
+      providerIssue,
+    })
 
     if (geminiResponse.status === 429) {
       return jsonResponse({ error: 'The image extraction service is busy or its free-tier limit was reached. Please try again later.' }, 429)
@@ -165,6 +206,9 @@ export async function onRequestPost({ request, env }: {
           error: 'Google reports that this Gemini API key is bound to a deleted or disabled service account. Create a new key in an active Google AI Studio project, update the Cloudflare Pages GEMINI_API_KEY secret, and redeploy.',
         }, 503)
       }
+      return jsonResponse({ error: 'The image extraction service key is invalid or unavailable.' }, 503)
+    }
+    if (providerReason === 'API_KEY_INVALID' || providerIssue === 'invalid-api-key') {
       return jsonResponse({ error: 'The image extraction service key is invalid or unavailable.' }, 503)
     }
     if (geminiResponse.status === 503) {

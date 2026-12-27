@@ -115,10 +115,9 @@ describe('/api/ocr', () => {
     expect(body.contents[0].parts[1].inlineData.mimeType).toBe('image/png')
     expect(body.contents[0].parts[1].inlineData.data).toBe(btoa(String.fromCharCode(...pngSignature)))
     expect(body.generationConfig.responseMimeType).toBe('application/json')
-    expect(body.generationConfig.responseSchema.required).toContain('mcqOptions')
-    expect(body.generationConfig.responseSchema.properties.mcqOptions.type).toBe('ARRAY')
-    expect(body.generationConfig.responseSchema.required).toContain('mcqStructure')
-    expect(body.generationConfig.responseSchema.properties.mcqStructure.properties.items.type).toBe('ARRAY')
+    expect(body.generationConfig.responseSchema).toBeUndefined()
+    expect(body.systemInstruction.parts[0].text).toContain('"mcqStructure"')
+    expect(body.systemInstruction.parts[0].text).toContain('"maxItems":40')
   })
 
   it('rejects unsupported image formats', async () => {
@@ -184,6 +183,97 @@ describe('/api/ocr', () => {
     await expect(response.json()).resolves.toEqual({
       error: 'Gemini is temporarily unavailable. Please try again later.',
     })
+  })
+
+  it('logs only the provider status for unexpected errors and keeps the response generic', async () => {
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      error: {
+        code: 400,
+        status: 'INVALID_ARGUMENT',
+        message: 'Invalid payload. Unknown name "maxItems" at "generationConfig.responseSchema.properties.body". provider detail must not be exposed',
+        details: [{
+          fieldViolations: [{
+            field: 'generationConfig.responseSchema.properties.body.type',
+            description: 'provider detail must not be exposed',
+          }],
+        }],
+      },
+    }), { status: 400 })))
+    const response = await onRequestPost({
+      request: requestWithImage(),
+      env: { GEMINI_API_KEY: 'test-key' },
+    })
+
+    expect(response.status).toBe(502)
+    await expect(response.json()).resolves.toEqual({
+      error: 'The image extraction service could not process this image.',
+    })
+    expect(warning).toHaveBeenLastCalledWith('Gemini transcription request failed', {
+      status: 400,
+      providerCode: 400,
+      providerStatus: 'INVALID_ARGUMENT',
+      providerReason: undefined,
+      providerIssue: 'invalid-schema',
+    })
+    expect(JSON.stringify(warning.mock.calls)).not.toContain('provider detail must not be exposed')
+  })
+
+  it('recognizes a provider-reported invalid API key without exposing its error message', async () => {
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      error: {
+        code: 400,
+        status: 'INVALID_ARGUMENT',
+        message: 'provider detail must not be exposed',
+        details: [{ reason: 'API_KEY_INVALID' }],
+      },
+    }), { status: 400 })))
+    const response = await onRequestPost({
+      request: requestWithImage(),
+      env: { GEMINI_API_KEY: 'test-key' },
+    })
+
+    expect(response.status).toBe(503)
+    await expect(response.json()).resolves.toEqual({
+      error: 'The image extraction service key is invalid or unavailable.',
+    })
+    expect(warning).toHaveBeenCalledWith('Gemini transcription request failed', {
+      status: 400,
+      providerCode: 400,
+      providerStatus: 'INVALID_ARGUMENT',
+      providerReason: 'API_KEY_INVALID',
+      providerIssue: 'other',
+    })
+    expect(JSON.stringify(warning.mock.calls)).not.toContain('provider detail must not be exposed')
+  })
+
+  it('classifies a Google invalid-key message without logging its text', async () => {
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      error: {
+        code: 400,
+        status: 'INVALID_ARGUMENT',
+        message: 'API key not valid. Please pass a valid API key.',
+      },
+    }), { status: 400 })))
+    const response = await onRequestPost({
+      request: requestWithImage(),
+      env: { GEMINI_API_KEY: 'test-key' },
+    })
+
+    expect(response.status).toBe(503)
+    await expect(response.json()).resolves.toEqual({
+      error: 'The image extraction service key is invalid or unavailable.',
+    })
+    expect(warning).toHaveBeenCalledWith('Gemini transcription request failed', {
+      status: 400,
+      providerCode: 400,
+      providerStatus: 'INVALID_ARGUMENT',
+      providerReason: undefined,
+      providerIssue: 'invalid-api-key',
+    })
+    expect(JSON.stringify(warning.mock.calls)).not.toContain('API key not valid')
   })
 
   it('explains the inactive service-account key error', async () => {
