@@ -252,7 +252,7 @@ label {
 .app {
   display: grid;
   grid-template-columns: minmax(220px, .82fr) minmax(340px, 1.18fr) minmax(400px, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   gap: var(--space-3);
   height: 100dvh;
   min-height: 100dvh;
@@ -517,6 +517,14 @@ label {
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+.app-footer {
+  grid-column: 1 / -1;
+  padding: 4px 8px 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
 }
 .question-list, .editor { padding: 6px 2px 12px; }
 .section-heading, .editor-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 3px 0 14px; }

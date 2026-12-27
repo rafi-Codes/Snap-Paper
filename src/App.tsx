@@ -1390,6 +1390,9 @@ export default function App() {
           onPaginationStatus={setPaperHasOversizedBlock}
         />
       </section>
+      <footer className="app-footer no-print">
+        Made by Rafiul Hasan · BRACU CSE · © 2026 Rafiul Hasan. All rights reserved.
+      </footer>
       <div className="bottombar no-print" role="navigation" aria-label="Main actions">
         <button aria-pressed={tab === 'edit'} onClick={() => setTab('edit')}>Edit</button>
         <button aria-pressed={tab === 'preview'} onClick={() => setTab('preview')}>Preview</button>
