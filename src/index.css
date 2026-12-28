@@ -1352,8 +1352,6 @@ button.part-select-option[aria-selected="true"] {
   .export-word-icon { position: relative; }
   .export-word-icon > span { position: absolute; bottom: -3px; left: -5px; color: var(--button-accent); font-size: 10px; font-weight: 800; line-height: 1; }
   .export-option.is-working .export-option-label { display: inline; font-size: 9px; }
-  .topbar.export-open .top-actions { gap: 0; }
-  .topbar.export-open .theme-switcher { padding: 0; }
   .question-list, .editor { overflow: visible; }
   .section-heading h2, .editor-heading h2 { font-size: 18px; }
   .card { padding: 14px; }
